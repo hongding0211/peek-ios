@@ -16,7 +16,7 @@
 
 1. 下载并解压源码，用 Xcode 打开 [Peek.xcodeproj](Peek.xcodeproj)。
 2. 选择 **Peek** 和一台 iOS 18 或更新版本的 iPhone 模拟器，按 **⌘R**。
-3. 拍下内置样车。点「返回 ○」或下滑回到取景器，再点左下角的时钟查看记录。
+3. 拍下内置样车。点「返回 ○」或下滑回到取景器，再点左下角的相册图标打开记录。点一张车卡即可全屏查看，左右滑动换车。轻点画面显隐日期、时间和关闭按钮，下滑返回。
 
 模拟器默认用内置照片和预设车卡，车身分割和扫描光实时运行。重启后清空演示记录。切换 App 语言即可体验简体中文、繁體中文或 English。
 
@@ -24,7 +24,7 @@
 
 1. 按[后端说明](server/README.md)运行自己的 Go 服务，生成个人访问密钥。真机需要能访问这个服务的 HTTPS 地址。
 2. 在 Xcode 的 **Peek → Signing & Capabilities** 中选择自己的 Team，把示例 Bundle Identifier 换成自己的唯一标识，再运行到 iPhone。
-3. 点取景器左下角的时钟，输入服务地址和它签发的密钥。也可以先拍一辆车，连接完成后会继续这次扫描。
+3. 点取景器左下角的相册图标，输入服务地址和它签发的密钥。也可以先拍一辆车，连接完成后会继续这次扫描。
 
 项目没有公共分析地址、开发者签名或共享密钥。每台服务器管理自己的数据和 Codex 用量。只连接你信任的服务。
 
@@ -53,9 +53,9 @@
 
 Peek is a small SwiftUI vehicle scanner for iPhone. Aim at a car or motorbike, tap the shutter and get a game-style card. The make, model and stats are for fun.
 
-**Offline demo** — Open [Peek.xcodeproj](Peek.xcodeproj) in Xcode, choose an iPhone simulator running iOS 18 or later and press **⌘R**. Tap the shutter, return to the camera, then open the clock icon to see the saved card. The sample image and card ship with the project. No account is needed.
+**Offline demo** — Open [Peek.xcodeproj](Peek.xcodeproj) in Xcode, choose an iPhone simulator running iOS 18 or later and press **⌘R**. Tap the shutter, return to the camera, then tap the gallery icon at the bottom left. Open a card to view it full screen. Swipe between cars, tap to toggle the date and close button, or swipe down to return. The sample image and card ship with the project. No account is needed.
 
-**On a real iPhone** — Choose your own signing team and unique bundle identifier. Run the [self-hosted backend](server/README.md#english) with your own Codex login. Open the clock icon to enter the HTTPS server URL and the access key issued by that server. Live scanning sends a JPEG to the selected server and Codex. History lives on that server. No hosted service is provided.
+**On a real iPhone** — Choose your own signing team and unique bundle identifier. Run the [self-hosted backend](server/README.md#english) with your own Codex login. Open the gallery icon to enter the HTTPS server URL and the access key issued by that server. Live scanning sends a JPEG to the selected server and Codex. History lives on that server. No hosted service is provided.
 
 ## 素材与说明
 

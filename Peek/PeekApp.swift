@@ -213,7 +213,7 @@ struct ScannerView: View {
                 }
                 ZStack {
                     HStack {
-                        Button { history = true } label: { RoundGlyph(name: "clock.arrow.circlepath") }
+                        Button { history = true } label: { RoundGlyph(name: "photo.on.rectangle") }
                             .accessibilityLabel("扫描记录")
                         Spacer()
                         if camera.hasTorch, camera.mode == .live {

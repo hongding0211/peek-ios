@@ -19,6 +19,57 @@ final class PeekTests: XCTestCase {
         XCTAssertNil(VehicleHint.match([("bicycle", 0.7), ("car", 0.12)]))
     }
 
+
+    func testWaterfallFillsShorterColumnAndKeepsEarlierCardsInPlace() {
+        let first: [CGFloat] = [1, 2, 2, 1, 1]
+        let initial = Waterfall.distribute(first, width: 200, offsets: [0, 0])
+        XCTAssertEqual(initial, [[0, 3], [1, 2, 4]])
+        let more = Waterfall.distribute(first + [0.6, 1.3, 1.8], width: 200, offsets: [0, 0])
+        for i in initial.indices {
+            XCTAssertTrue(more[i].starts(with: initial[i]))
+        }
+        XCTAssertEqual(more.flatMap { $0 }.sorted(), Array(0..<8))
+        XCTAssertEqual(Waterfall.columns(for: 420), 2)
+        XCTAssertEqual(Waterfall.columns(for: 690), 3)
+        XCTAssertEqual(Waterfall.distribute([1, 1.2, 1], width: 200, offsets: [0, 64]), [[0, 2], [1]])
+    }
+
+    @MainActor func testGalleryUsesCaptureOrderAndClearsOnAccountError() async throws {
+        let photo = try sample("jpg")
+        let card = try Vehicle.decode(sample("json"))
+        let records = [44, 32, 7].map {
+            ScanRecord(id: Int64($0), scannedAt: Int64($0) * 1000, car: card, thumbnail: photo)
+        }
+        let gallery = Gallery(samples: records)
+        await gallery.load()
+        XCTAssertEqual(gallery.items.map(\.id), [44, 32, 7])
+        let selected = try XCTUnwrap(gallery.items.first)
+        let image = try await gallery.photo(for: selected)
+        XCTAssertNotNil(image)
+        XCTAssertEqual(selected.title, "\(card.make) \(card.model)")
+        XCTAssertEqual(selected.record.date.timeIntervalSince1970, 44)
+        gallery.report(.forbidden)
+        XCTAssertTrue(gallery.items.isEmpty)
+        XCTAssertNil(gallery.next)
+        XCTAssertTrue(gallery.needsLogin)
+    }
+
+    @MainActor func testLongGalleryNameStaysOnOneLine() throws {
+        var data = try XCTUnwrap(JSONSerialization.jsonObject(with: sample("json")) as? [String: Any])
+        var car = try XCTUnwrap(data["car"] as? [String: Any])
+        car["model"] = String(repeating: "Competition M xDrive ", count: 4)
+        data["car"] = car
+        let vehicle = try Vehicle.decode(JSONSerialization.data(withJSONObject: data))
+        let record = ScanRecord(id: 1, scannedAt: 1, car: vehicle, thumbnail: try sample("jpg"))
+        let item = GalleryEntry(record)
+        for width: CGFloat in [138, 168, 194, 217] {
+            let view = UIHostingController(rootView: GalleryCard(item: item, width: width))
+            let size = view.sizeThatFits(in: CGSize(width: width, height: 999))
+            XCTAssertEqual(size.width, width, accuracy: 1)
+            XCTAssertEqual(size.height, width / item.aspect + Waterfall.captionHeight, accuracy: 1)
+        }
+    }
+
     func testHistoryPayload() throws {
         let sample = try JSONSerialization.jsonObject(with: sample("json")) as! [String: Any]
         let record: [String: Any] = ["car": try XCTUnwrap(sample["car"]), "id": 123,
@@ -191,7 +242,7 @@ final class PeekTests: XCTestCase {
         for name in ["BarlowCondensed-Bold", "BarlowCondensed-ExtraBold"] {
             XCTAssertNotNil(UIFont(name: name, size: 16))
         }
-        for name in ["car.fill","wallet.bifold.fill","clock.arrow.circlepath","motorcycle.fill","bolt.slash.fill","bolt.fill"] {
+        for name in ["car.fill","wallet.bifold.fill","photo.on.rectangle","motorcycle.fill","bolt.slash.fill","bolt.fill"] {
             XCTAssertNotNil(UIImage(systemName: name))
         }
     }

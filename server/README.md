@@ -23,7 +23,7 @@ go run .
 ### 模拟器联调
 
 1. 在 Xcode 的 **Product → Scheme → Edit Scheme → Run → Arguments** 添加启动参数 `-PeekUseServer`。
-2. 运行 App，点左下角时钟，填写 `http://127.0.0.1:8787` 和刚生成的密钥。地址末尾不用写 `/api`。
+2. 运行 App，点左下角的相册图标，填写 `http://127.0.0.1:8787` 和刚生成的密钥。地址末尾不用写 `/api`。
 3. 回到取景器拍下内置样车。新卡片会存入本地数据库。移除参数即可恢复离线演示。
 
 ### 真机
@@ -72,6 +72,6 @@ PEEK_LIVE_TEST=1 go test -run TestCodexDemo -count=1 -v
 
 Install Go 1.24+, a C compiler and the [Codex CLI](https://developers.openai.com/codex/cli/). Use a dedicated OS account. From this directory, run `codex login`, `go test ./...`, then `go run . add-user demo`. Copy the one-time key. Start the service with `go run .` in the same directory. It listens on `127.0.0.1:8787` and keeps its SQLite database under `data/`.
 
-For a simulator on the same Mac, add `-PeekUseServer` to the scheme’s launch arguments. In the app, open the clock icon, enter `http://127.0.0.1:8787` and paste your access key. For a phone, put an HTTPS reverse proxy in front of the local service. Enter the HTTPS base URL without `/api`. Allow 3 MiB uploads and a 90-second timeout.
+For a simulator on the same Mac, add `-PeekUseServer` to the scheme’s launch arguments. In the app, open the gallery icon, enter `http://127.0.0.1:8787` and paste your access key. For a phone, put an HTTPS reverse proxy in front of the local service. Enter the HTTPS base URL without `/api`. Allow 3 MiB uploads and a 90-second timeout.
 
 Give each trusted user their own key. `go run . revoke-user demo` disables access without erasing history. Reissuing the same name restores access to those records. Keep all keys and data private. Each live scan sends a JPEG to Codex using the server operator’s account.

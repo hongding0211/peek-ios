@@ -19,35 +19,48 @@ struct StreetValue: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var revealed = 0
 
+    var inline = false
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: 5) {
-            HStack(spacing: 2.5) {
-                ForEach((1...6).reversed(), id: \.self) { i in
-                    Star()
-                        .fill(i <= revealed ? .white : .black.opacity(0.55))
-                        .frame(width: 20, height: 20)
-                        .shadow(color: .black, radius: 0.75, y: 1)
-                        .scaleEffect(revealed == i && revealed < car.stars ? 1.13 : 1)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("稀有度 \(car.stars) 星"))
-            HStack(spacing: 5) {
-                CashCounter(amount: car.price)
-                Image(systemName: "wallet.bifold.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(red: 0.46, green: 0.86, blue: 0.46))
-                    .frame(width: 22, height: 22)
-                    .background(.black.opacity(0.8), in: Circle())
-                    .accessibilityHidden(true)
+        Group {
+            if inline {
+                HStack(spacing: 12) { stars; cash }
+            } else {
+                VStack(alignment: .trailing, spacing: 5) { stars; cash }
             }
         }
         .task {
-            if reduce { revealed = car.stars; return }
+            if reduce || inline { revealed = car.stars; return }
             for n in 1...car.stars {
                 do { try await Task.sleep(for: .milliseconds(82)) } catch { return }
                 withAnimation(.spring(duration: 0.18, bounce: 0.26)) { revealed = n }
             }
+        }
+    }
+
+    private var stars: some View {
+        HStack(spacing: 2.5) {
+            ForEach((1...6).reversed(), id: \.self) { i in
+                Star()
+                    .fill(i <= revealed ? .white : .black.opacity(0.55))
+                    .frame(width: inline ? 14 : 20, height: inline ? 14 : 20)
+                    .shadow(color: .black, radius: 0.75, y: 1)
+                    .scaleEffect(revealed == i && revealed < car.stars ? 1.13 : 1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("稀有度 \(car.stars) 星"))
+    }
+
+    private var cash: some View {
+        HStack(spacing: 5) {
+            CashCounter(amount: car.price)
+            Image(systemName: "wallet.bifold.fill")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color(red: 0.46, green: 0.86, blue: 0.46))
+                .frame(width: 22, height: 22)
+                .background(.black.opacity(0.8), in: Circle())
+                .accessibilityHidden(true)
         }
     }
 }

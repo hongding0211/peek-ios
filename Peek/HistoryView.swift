@@ -1,202 +1,279 @@
 import SwiftUI
 
+// Preserve capture order in the viewer. Only the grid distributes items by height.
+enum Waterfall {
+    static let gap: CGFloat = 9
+    static let inset: CGFloat = 12
+    static let captionHeight: CGFloat = 38
+
+    static func columns(for width: CGFloat) -> Int { width >= 600 ? 3 : 2 }
+
+    static func distribute(_ aspects: [CGFloat], width: CGFloat, offsets: [CGFloat]) -> [[Int]] {
+        let count = offsets.count
+        guard count > 0 else { return [] }
+        var indices = Array(repeating: [Int](), count: count)
+        var heights = offsets
+        for (index, aspect) in aspects.enumerated() {
+            let column = heights.indices.min(by: { heights[$0] < heights[$1] }) ?? 0
+            indices[column].append(index)
+            heights[column] += width / aspect + captionHeight + gap
+        }
+        return indices
+    }
+}
+
+struct GalleryEntry: Identifiable {
+    let record: ScanRecord
+    let thumbnail: UIImage?
+    let aspect: CGFloat
+    var id: Int64 { record.id }
+    var title: String { "\(record.car.make) \(record.car.model)" }
+
+    init(_ record: ScanRecord) {
+        self.record = record
+        let image = UIImage(data: record.thumbnail)
+        thumbnail = image
+        if let size = image?.size, size.height > 0 {
+            aspect = min(2.65, max(0.55, size.width / size.height))
+        } else {
+            aspect = 1
+        }
+    }
+}
+
+@MainActor @Observable final class Gallery {
+    private(set) var items = [GalleryEntry]()
+    private(set) var next: Int64?
+    private(set) var loaded = false
+    private(set) var loading = false
+    private(set) var failure: ScanProblem?
+    private let samples: [ScanRecord]?
+    private let photos = NSCache<NSNumber, UIImage>()
+
+    init(samples: [ScanRecord]?) {
+        self.samples = samples
+        photos.countLimit = 6
+    }
+
+    var needsLogin: Bool { failure == .login || failure == .forbidden || failure == .keychain }
+
+    func clear() {
+        photos.removeAllObjects()
+        items = []
+        next = nil
+        loaded = false
+        failure = nil
+    }
+
+    func report(_ problem: ScanProblem) {
+        if [.login, .forbidden, .keychain].contains(problem) { clear() }
+        failure = problem
+    }
+
+    func load(before: Int64? = nil) async {
+        guard !loading, before == nil || before == next else { return }
+        loading = true
+        defer { loading = false }
+        failure = nil
+        do {
+            let page: HistoryPage
+            if let samples {
+                page = HistoryPage(items: samples, next: nil)
+            } else {
+                page = try await ScanAPI.history(before: before)
+            }
+            try Task.checkCancellation()
+            let batch = page.items.map(GalleryEntry.init)
+            if before != nil {
+                guard before == next else { return }
+                items.append(contentsOf: batch)
+            } else {
+                items = batch
+            }
+            next = page.next
+            loaded = true
+        } catch {
+            if !Task.isCancelled { report(error as? ScanProblem ?? .unavailable) }
+        }
+    }
+
+    func photo(for item: GalleryEntry) async throws -> UIImage? {
+        if samples != nil { return item.thumbnail }
+        let key = NSNumber(value: item.id)
+        if let cached = photos.object(forKey: key) { return cached }
+        let data = try await ScanAPI.photo(id: item.id)
+        try Task.checkCancellation()
+        guard let image = UIImage(data: data) else { throw ScanProblem.image }
+        let ready = await image.byPreparingForDisplay() ?? image
+        try Task.checkCancellation()
+        photos.setObject(ready, forKey: key)
+        return ready
+    }
+}
+
 struct HistoryView: View {
-    // The simulator's sample drive never reads or writes an account's archive.
-    let samples: [ScanRecord]?
-    @State private var page: HistoryPage?
-    @State private var path: [Int64] = []
-    @State private var loading = false
-    @State private var failure: ScanProblem?
+    private let usesServer: Bool
+    @State private var gallery: Gallery
+    @State private var opened: GalleryEntry?
     @State private var signingIn = false
     @State private var revision = 0
+    @State private var nearEnd = false
+
+    init(samples: [ScanRecord]?) {
+        usesServer = samples == nil
+        _gallery = State(initialValue: Gallery(samples: samples))
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            Group {
-                if let page, !page.items.isEmpty {
-                    List {
-                        ForEach(page.items) { record in
-                            NavigationLink(value: record.id) {
-                                RecordLabel(record: record)
-                            }
-                            .listRowBackground(Color.clear)
-                        }
-                        if let next = page.next {
-                            Group {
-                                if failure != nil {
-                                    Button("重试") { Task { await load(before: next) } }
-                                } else {
-                                    ProgressView().tint(.gray)
-                                        .task(id: next) { await load(before: next) }
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                        }
+        Group {
+            if !gallery.items.isEmpty {
+                grid
+            } else if let failure = gallery.failure {
+                ContentUnavailableView {
+                    Text(LocalizedStringKey(failure == .login ? "连接后查看记录" : failure.message))
+                } actions: {
+                    Button(LocalizedStringKey(gallery.needsLogin ? "连接" : "重试")) {
+                        if gallery.needsLogin { signingIn = true }
+                        else { revision += 1 }
                     }
-                    .listStyle(.plain)
-                    .refreshable { await load() }
-                } else if let failure {
-                    let login = failure == .login || failure == .forbidden || failure == .keychain
-                    ContentUnavailableView {
-                        Text(LocalizedStringKey(failure == .login ? "连接后查看记录" : failure.message))
-                    } actions: {
-                        Button(LocalizedStringKey(login ? "连接" : "重试")) {
-                            if login { signingIn = true }
-                            else { revision += 1 }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                } else if page != nil {
-                    ContentUnavailableView("还没有扫描记录", systemImage: "clock.arrow.circlepath")
-                } else {
-                    ProgressView().tint(.gray)
+                    .buttonStyle(.bordered)
                 }
+            } else if gallery.loaded {
+                ContentUnavailableView("还没有扫描记录", systemImage: "photo.on.rectangle")
+            } else {
+                ProgressView().tint(.gray)
             }
-            .navigationTitle("扫描记录")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if samples == nil, page != nil || failure == .unavailable {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { signingIn = true } label: { Image(systemName: "server.rack") }
-                            .accessibilityLabel("连接服务器")
-                            .disabled(loading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if usesServer, gallery.loaded || gallery.failure == .unavailable {
+                HStack {
+                    Spacer()
+                    Button { signingIn = true } label: {
+                        Image(systemName: "server.rack").frame(width: 44, height: 44)
                     }
+                    .accessibilityLabel("连接服务器")
+                    .disabled(gallery.loading)
                 }
-            }
-            .navigationDestination(for: Int64.self) { id in
-                if let record = page?.items.first(where: { $0.id == id }) {
-                    RecordDetail(record: record, sample: samples != nil, accountError: invalidate)
-                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
             }
         }
         .tint(.white)
-        .task(id: revision) { await load() }
+        .presentationBackground(Ink.night)
+        .statusBarHidden()
+        .task(id: revision) {
+            if !gallery.loaded { await gallery.load() }
+        }
+        .onChange(of: gallery.failure) { _, problem in
+            if gallery.needsLogin {
+                if opened != nil { opened = nil }
+                else if problem == .login { signingIn = true }
+            }
+        }
+        .fullScreenCover(item: $opened, onDismiss: {
+            if gallery.failure == .login { signingIn = true }
+        }) { item in
+            PhotoViewer(gallery: gallery, initial: item.id)
+        }
         .sheet(isPresented: $signingIn) {
             SignIn {
-                page = nil
-                path = []
+                gallery.clear()
                 signingIn = false
                 revision += 1
             }
         }
     }
 
-    private func invalidate(_ problem: ScanProblem) {
-        path = []
-        page = nil
-        failure = problem
-        if problem == .login { signingIn = true }
+    private var grid: some View {
+        GeometryReader { safe in
+            waterfall(insets: safe.safeAreaInsets)
+                .ignoresSafeArea(.container, edges: .horizontal)
+        }
+        .padding(.top, 24)
     }
 
-    private func load(before: Int64? = nil) async {
-        guard !loading else { return }
-        loading = true
-        defer { loading = false }
-        failure = nil
-        if let samples {
-            page = HistoryPage(items: samples, next: nil)
-            return
-        }
-        do {
-            let result = try await ScanAPI.history(before: before)
-            try Task.checkCancellation()
-            if let before {
-                guard let previous = page, previous.next == before else { return }
-                page = HistoryPage(items: previous.items + result.items, next: result.next)
-            } else {
-                page = result
-            }
-        } catch {
-            guard !Task.isCancelled else { return }
-            let problem = error as? ScanProblem ?? .unavailable
-            if problem == .login || problem == .forbidden || problem == .keychain {
-                invalidate(problem)
-            } else {
-                failure = problem
-            }
-        }
-    }
-}
-
-private struct RecordLabel: View {
-    let record: ScanRecord
-
-    var body: some View {
-        HStack(spacing: 14) {
-            if let image = UIImage(data: record.thumbnail) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(width: 92, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "\(record.car.make) \(record.car.model)")
-                    .font(.custom("BarlowCondensed-Bold", size: 20))
-                    .lineLimit(2).minimumScaleFactor(0.8)
-                Text(record.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 5)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct RecordDetail: View {
-    let record: ScanRecord
-    let sample: Bool
-    let accountError: (ScanProblem) -> Void
-    @State private var photo: UIImage?
-    @State private var failed = false
-    @State private var retry = 0
-
-    var body: some View {
+    private func waterfall(insets: EdgeInsets) -> some View {
         GeometryReader { proxy in
-            let compact = proxy.size.height < 620
+            let count = Waterfall.columns(for: proxy.size.width)
+            let available = proxy.size.width - 2 * Waterfall.inset - CGFloat(count - 1) * Waterfall.gap
+            let width = max(1, available / CGFloat(count))
+            let items = gallery.items
+            // A corner camera only needs clearance above the outermost column.
+            let offsets = (0..<count).map { column in
+                max(0, (column == 0 ? insets.leading : column == count - 1 ? insets.trailing : 0) - 20)
+            }
+            let columns = Waterfall.distribute(items.map(\.aspect), width: width, offsets: offsets)
             ScrollView {
-                VStack(alignment: .trailing, spacing: compact ? 12 : 18) {
-                    ZStack(alignment: .bottomTrailing) {
-                        if let image = photo ?? UIImage(data: record.thumbnail) {
-                            Image(uiImage: image).resizable().scaledToFit()
-                                .frame(maxWidth: .infinity, maxHeight: max(160, proxy.size.height - (compact ? 345 : 416)))
-                                .accessibilityHidden(true)
+                HStack(alignment: .top, spacing: Waterfall.gap) {
+                    ForEach(columns.indices, id: \.self) { column in
+                        LazyVStack(spacing: Waterfall.gap) {
+                            ForEach(columns[column], id: \.self) { i in
+                                let item = items[i]
+                                Button {
+                                    opened = item
+                                } label: {
+                                    GalleryCard(item: item, width: width)
+                                }
+                                .buttonStyle(Press())
+                                .accessibilityLabel(Text(verbatim: item.title))
+                                .accessibilitySortPriority(Double(items.count - i))
+                            }
                         }
-                        if failed {
-                            Button { retry += 1 } label: { RoundGlyph(name: "arrow.clockwise", diameter: 44) }
-                                .accessibilityLabel("重试")
-                                .padding(8)
-                        }
+                        .frame(width: width)
+                        .padding(.top, offsets[column])
                     }
-                    StreetValue(car: record.car)
-                    VehicleCard(car: record.car, compact: compact)
                 }
-                .frame(maxWidth: 440)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .navigationTitle(record.date.formatted(date: .abbreviated, time: .shortened))
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: retry) {
-            guard !sample, photo == nil else { return }
-            failed = false
-            do {
-                let data = try await ScanAPI.photo(id: record.id)
-                try Task.checkCancellation()
-                guard let image = UIImage(data: data) else { throw ScanProblem.image }
-                photo = image
-            } catch {
-                guard !Task.isCancelled else { return }
-                if let problem = error as? ScanProblem, [.login, .forbidden, .keychain].contains(problem) {
-                    accountError(problem)
-                } else {
-                    failed = true
+                if let next = gallery.next {
+                    if gallery.failure != nil {
+                        Button("重试") { Task { await gallery.load(before: next) } }
+                            .frame(height: 44)
+                    } else {
+                        ProgressView().tint(.gray)
+                            .frame(height: 44)
+                    }
                 }
             }
+            .contentMargins(.horizontal, 0, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: Bool.self) { scroll in
+                scroll.visibleRect.maxY >= scroll.contentSize.height - 240
+            } action: { _, approaching in nearEnd = approaching }
+            .task(id: nearEnd ? gallery.next : nil) {
+                if nearEnd, let next = gallery.next { await gallery.load(before: next) }
+            }
+            .refreshable { await gallery.load() }
+            .accessibilityLabel("扫描记录")
         }
+    }
+}
+
+struct GalleryCard: View {
+    let item: GalleryEntry
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let thumbnail = item.thumbnail {
+                    Image(uiImage: thumbnail).resizable().scaledToFill()
+                } else {
+                    Color(white: 0.14).overlay { Image(systemName: "photo") }
+                }
+            }
+            .frame(width: width, height: width / item.aspect)
+            .clipped()
+            Text(verbatim: item.title)
+                .font(.custom("BarlowCondensed-Bold", fixedSize: 17))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.horizontal, 10)
+                .frame(width: width, height: Waterfall.captionHeight, alignment: .leading)
+        }
+        .background(Color(white: 0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .contentShape(Rectangle())
     }
 }

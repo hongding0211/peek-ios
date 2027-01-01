@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0A870EE5CC2E01D1B60BCFEF /* PhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50EB45CE34C8A8AD72EF121F /* PhotoViewer.swift */; };
 		0BB15EBBDCF36078213E27CB /* OceanDrive.json in Resources */ = {isa = PBXBuildFile; fileRef = DF2D73874319D16FC26C0422 /* OceanDrive.json */; };
 		1021D97FABE065788C8EB275 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDD238DA57A7B718EB91479A /* Camera.swift */; };
 		267D276712E6FD12DCAD9094 /* PeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077BDF9CD1CDEE0794112FB9 /* PeekApp.swift */; };
@@ -54,6 +55,7 @@
 		42B0EECE31E576BC897A0D9C /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		49AA0AAA9BC02340D9B544C0 /* Peek.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Peek.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5093F4DCBA149EAEC6E46C03 /* Scan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scan.swift; sourceTree = "<group>"; };
+		50EB45CE34C8A8AD72EF121F /* PhotoViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoViewer.swift; sourceTree = "<group>"; };
 		58353733F62FEB8DB83E7501 /* PeekTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PeekTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5908F83F976904BC51A6B737 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		5978EB877D0EF31DEA9C76D7 /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 				C7FBF3A5FCDF732EEECAFA35 /* Info.plist */,
 				833B4DF74A8011395AC360DB /* OceanDrive.jpg */,
 				077BDF9CD1CDEE0794112FB9 /* PeekApp.swift */,
+				50EB45CE34C8A8AD72EF121F /* PhotoViewer.swift */,
 				6AEB9FA2633E763A2700C54B /* Camera */,
 				2CE12D115B7D4CDA6D0AC23A /* Design */,
 				B80F9BAC4DFB5878C28BD665 /* InfoPlist.strings */,
@@ -286,6 +289,7 @@
 				9BB19307F6C8B7E196F9BE25 /* LiftStage.swift in Sources */,
 				8635658500E71219175BD1CC /* Mark.swift in Sources */,
 				267D276712E6FD12DCAD9094 /* PeekApp.swift in Sources */,
+				0A870EE5CC2E01D1B60BCFEF /* PhotoViewer.swift in Sources */,
 				7E5BF6EED2F3FE217A68AEEC /* RoadMask.swift in Sources */,
 				3A75A83C74DE97A912E45A22 /* Scan.swift in Sources */,
 				F7F4A0D1311B24C20835A0AA /* Scanner.swift in Sources */,
