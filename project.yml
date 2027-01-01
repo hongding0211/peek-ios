@@ -1,0 +1,58 @@
+name: Peek
+options:
+  bundleIdPrefix: org.example
+  developmentLanguage: zh-Hans
+  knownRegions: [zh-Hans, zh-Hant, en, Base]
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Peek:
+    type: application
+    platform: iOS
+    sources: [Peek]
+    info:
+      path: Peek/Info.plist
+      properties:
+        CFBundleDisplayName: 爽窥
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSCameraUsageDescription: 拍下的车辆照片会发送到你配置的服务器生成车卡。车卡和压缩图片保存在该服务器上。
+        UIAppFonts: [BarlowCondensed-Bold.ttf, BarlowCondensed-ExtraBold.ttf]
+        UILaunchScreen:
+          UIColorName: Launch
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSupportsIndirectInputEvents: true
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.peek
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Peek/Info.plist
+  PeekTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PeekTests]
+    dependencies:
+      - target: Peek
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.peek.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Peek:
+    build:
+      targets:
+        Peek: all
+        PeekTests: [test]
+    test:
+      targets: [PeekTests]

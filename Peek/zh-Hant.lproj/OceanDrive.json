@@ -1,0 +1,15 @@
+{
+  "car": {
+    "make": "保時捷",
+    "model": "911 卡雷拉 2",
+    "generation": "964",
+    "year": 1993,
+    "body": "雙門轎跑",
+    "engine": "3.6L 氣冷 H6",
+    "drive": "RWD",
+    "power": 250,
+    "sprint": 5.7,
+    "value": 115000,
+    "stars": 4
+  }
+}

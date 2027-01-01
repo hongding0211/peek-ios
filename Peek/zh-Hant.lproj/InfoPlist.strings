@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "爽窺";
+"CFBundleName" = "爽窺";
+"NSCameraUsageDescription" = "拍攝的車輛照片會送到你設定的伺服器產生車卡。車卡和壓縮圖片會儲存在該伺服器。";

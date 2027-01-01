@@ -1,0 +1,15 @@
+{
+  "car": {
+    "make": "Porsche",
+    "model": "911 Carrera 2",
+    "generation": "964",
+    "year": 1993,
+    "body": "Coupe",
+    "engine": "3.6L air-cooled flat-six",
+    "drive": "RWD",
+    "power": 250,
+    "sprint": 5.7,
+    "value": 115000,
+    "stars": 4
+  }
+}
