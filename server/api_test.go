@@ -146,17 +146,18 @@ func TestSchemaAndCard(t *testing.T) {
 	if !json.Valid([]byte(schema)) {
 		t.Fatal("invalid output schema")
 	}
-	data, err := json.Marshal(demoCard())
+	stored, err := json.Marshal(demoCard())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, err := parseResult(data); err != nil || c.Car.Power != 250 {
+	data := bytes.Replace(stored, []byte(`"stars":4`), []byte(`"rarity":"special","build":"stock"`), 1)
+	if c, err := parseResult(data); err != nil || c.Car.Power != 250 || c.Car.Stars != 4 {
 		t.Fatalf("invalid fixture: %v", err)
 	}
 	if c, err := parseResult([]byte(`{"car":null}`)); err != nil || c.Car != nil {
 		t.Fatal("no-vehicle response")
 	}
-	for _, bad := range []string{`{}`, `{"car":{}}`, strings.Replace(string(data), "Porsche", "unknown", 1), strings.Replace(string(data), "250", "0", 1)} {
+	for _, bad := range []string{`{}`, `{"car":{}}`, string(stored), strings.Replace(string(data), "Porsche", "unknown", 1), strings.Replace(string(data), "250", "0", 1)} {
 		if _, err := parseResult([]byte(bad)); err == nil {
 			t.Error("accepted invalid card")
 		}
@@ -191,5 +192,22 @@ func TestCodexDemo(t *testing.T) {
 			t.Fatal("missing history")
 		}
 		t.Log(lang, p.Items[0].Car.Make, p.Items[0].Car.Model)
+	}
+}
+
+func TestPeekStars(t *testing.T) {
+	for rarity, want := range map[string][3]int{
+		"fleet": {1, 2, 3}, "everyday": {2, 3, 4}, "distinctive": {3, 4, 4},
+		"special": {4, 4, 4}, "rare": {5, 5, 5}, "legend": {6, 6, 6},
+		"unknown": {0, 0, 0},
+	} {
+		for i, build := range []string{"stock", "custom", "showcase"} {
+			if got := peekStars(rarity, build); got != want[i] {
+				t.Errorf("%s/%s = %d, want %d", rarity, build, got, want[i])
+			}
+		}
+		if peekStars(rarity, "") != 0 {
+			t.Errorf("accepted missing build for %s", rarity)
+		}
 	}
 }
